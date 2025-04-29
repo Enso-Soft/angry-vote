@@ -21,7 +21,6 @@ import com.google.firebase.database.database
 import java.util.Calendar
 
 class MainActivity : BaseActivity<ActivityMainBinding>(ActivityMainBinding::inflate) {
-    // 상수 정의
     companion object {
         private const val FIREBASE_URL = "https://angry-vote-default-rtdb.asia-southeast1.firebasedatabase.app/"
         private const val VOTES_REF = "votes"
