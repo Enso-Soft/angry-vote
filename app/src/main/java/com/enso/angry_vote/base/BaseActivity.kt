@@ -13,7 +13,8 @@ abstract class BaseActivity<T: ViewBinding>(
     private val bindingFactory: (layoutInflater: LayoutInflater) -> T
 ) : AppCompatActivity() {
     private var _binding: T? = null
-    protected val binding get() = _binding!!
+    protected val binding: T
+        get() = _binding ?: throw IllegalStateException("View binding is not available")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

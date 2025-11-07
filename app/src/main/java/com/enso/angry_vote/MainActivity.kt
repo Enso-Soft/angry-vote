@@ -39,6 +39,10 @@ class MainActivity : BaseActivity<ActivityMainBinding>(ActivityMainBinding::infl
 
     private var isBindVote: Boolean = false
 
+    // Firebase listeners for proper cleanup
+    private var voteSelectListener: ValueEventListener? = null
+    private var weeklyVotesListener: ValueEventListener? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setupUi()
@@ -64,31 +68,36 @@ class MainActivity : BaseActivity<ActivityMainBinding>(ActivityMainBinding::infl
     private fun subscribeThisWeekVotes() {
         val (startOfWeek, endOfWeek) = calculateWeekTimeRange()
 
+        // Remove previous listener if exists
+        weeklyVotesListener?.let { votesRef.removeEventListener(it) }
+
         // 쿼리 실행
+        weeklyVotesListener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                val weeklyVotes = snapshot.toVoteList()
+
+                // 데이터 최신순 정렬 후 목록 업데이트
+                voteListAdapter.submitList(
+                    weeklyVotes.sortedByDescending { it.timestamp }
+                ) {
+                    binding.rvVoteList.scrollToPosition(0)
+                }
+
+                // 투표 항목 카운트 업데이트
+                updateVoteSelectItemCounts(weeklyVotes)
+            }
+
+            override fun onCancelled(error: DatabaseError) {
+                // 에러 처리 추가
+                Toast.makeText(this@MainActivity, "데이터 로드 실패: ${error.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
+
         votesRef
             .orderByChild("timestamp")
             .startAt(startOfWeek.toDouble())
             .endAt(endOfWeek.toDouble())
-            .addValueEventListener(object : ValueEventListener {
-                override fun onDataChange(snapshot: DataSnapshot) {
-                    val weeklyVotes = snapshot.toVoteList()
-
-                    // 데이터 최신순 정렬 후 목록 업데이트
-                    voteListAdapter.submitList(
-                        weeklyVotes.sortedByDescending { it.timestamp }
-                    ) {
-                        binding.rvVoteList.scrollToPosition(0)
-                    }
-
-                    // 투표 항목 카운트 업데이트
-                    updateVoteSelectItemCounts(weeklyVotes)
-                }
-
-                override fun onCancelled(error: DatabaseError) {
-                    // 에러 처리 추가
-                    Toast.makeText(this@MainActivity, "데이터 로드 실패: ${error.message}", Toast.LENGTH_SHORT).show()
-                }
-            })
+            .addValueEventListener(weeklyVotesListener!!)
     }
 
     private fun calculateWeekTimeRange(): Pair<Long, Long> {
@@ -100,8 +109,10 @@ class MainActivity : BaseActivity<ActivityMainBinding>(ActivityMainBinding::infl
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
 
+        // Calculate end of week based on start of week (Monday + 6 days = Sunday)
         val endOfWeek = Calendar.getInstance().apply {
-            add(Calendar.DAY_OF_WEEK, 6)
+            set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
+            add(Calendar.DAY_OF_MONTH, 6)
             set(Calendar.HOUR_OF_DAY, 23)
             set(Calendar.MINUTE, 59)
             set(Calendar.SECOND, 59)
@@ -121,7 +132,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(ActivityMainBinding::infl
     }
 
     private fun subscribeVoteSelect() {
-        voteSelectRef.addValueEventListener(object : ValueEventListener {
+        voteSelectListener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 val voteSelectList = snapshot.toVoteSelectList()
                 val currentVoteSelectItems = voteSelectAdapter.currentList
@@ -146,7 +157,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(ActivityMainBinding::infl
                 // 에러 처리 추가
                 Toast.makeText(this@MainActivity, "데이터 로드 실패: ${error.message}", Toast.LENGTH_SHORT).show()
             }
-        })
+        }
+        voteSelectRef.addValueEventListener(voteSelectListener!!)
     }
 
     private fun initListener() {
@@ -184,5 +196,12 @@ class MainActivity : BaseActivity<ActivityMainBinding>(ActivityMainBinding::infl
 
     private fun setVoteSelectItemList(list: List<VoteSelectItem>) {
         voteSelectAdapter.submitList(list)
+    }
+
+    override fun onDestroy() {
+        // Remove Firebase listeners to prevent memory leaks
+        voteSelectListener?.let { voteSelectRef.removeEventListener(it) }
+        weeklyVotesListener?.let { votesRef.removeEventListener(it) }
+        super.onDestroy()
     }
 }
