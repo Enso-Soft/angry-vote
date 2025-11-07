@@ -6,9 +6,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.enso.angry_vote.databinding.ItemVoteBinding
-import com.enso.angry_vote.databinding.ItemVoteSelectBinding
 import com.enso.angry_vote.model.VoteItem
-import com.enso.angry_vote.model.VoteSelectItem
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -34,13 +32,15 @@ class VoteListAdapter : ListAdapter<VoteItem, VoteListAdapter.VoteViewHolder>(di
         }
 
         private fun toFormattedDateString(time: Long): String {
-            val dateFormat = SimpleDateFormat("yyyy.MM.dd", Locale.KOREAN)
             val date = Date(time) // Long 타임스탬프를 Date 객체로 변환
             return dateFormat.format(date)
         }
     }
 
     companion object {
+        // Thread-safe date formatter as a singleton
+        private val dateFormat = SimpleDateFormat("yyyy.MM.dd", Locale.KOREAN)
+
         private val diffUtil = object : DiffUtil.ItemCallback<VoteItem>() {
             override fun areItemsTheSame(oldItem: VoteItem, newItem: VoteItem): Boolean {
                 return oldItem.uid == newItem.uid
